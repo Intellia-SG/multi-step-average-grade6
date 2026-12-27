@@ -106,10 +106,10 @@ export const BADGES = [
   { id: 'first_level_up',        name: 'First Level-Up',        icon: '⚖️', desc: 'First correct answer' },
   { id: 'balancing_act',         name: 'Balancing Act',         icon: '🔥', desc: '5 consecutive correct' },
   { id: 'level_master',          name: 'Level Master',          icon: '🌟', desc: '10 consecutive correct' },
-  { id: 'data_squad_graduate',   name: 'Data Squad Graduate',   icon: '🎓', desc: 'Completed all 4 Simulate stations' },
+  { id: 'data_squad_graduate',   name: 'Data Squad Graduate',   icon: '🎓', desc: 'Completed all 3 Simulate stations' },
   { id: 'perfectly_balanced',    name: 'Perfectly Balanced',    icon: '⭐', desc: 'A perfect (3★) world score' },
   { id: 'boss_leveller',         name: 'Boss Leveller',         icon: '👑', desc: 'Defeated a Boss Battle' },
-  { id: 'number_cruncher',       name: 'Number Cruncher',       icon: '🔢', desc: '20+ questions answered in Practice' },
+  { id: 'number_cruncher',       name: 'Number Cruncher',       icon: '🔢', desc: '20+ questions answered in Play' },
   { id: 'averagequest_champion', name: 'AverageQuest Champion', icon: '🏆', desc: 'Completed every phase of the quest' },
 ];
 

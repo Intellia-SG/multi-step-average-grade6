@@ -2,34 +2,45 @@
 import React from 'react';
 
 /**
- * Bar Chart with Average Leveling Line.
- * Renders individual data point bars and a dashed horizontal average line.
+ * Bar Chart with Optional Reference Average Line.
+ * Never leaks the answer: only shows a dashed line when `referenceAvg` is passed
+ * (e.g., Old Avg before adding/removing a value).
  */
 export default function AverageBarDiagram({ data = {}, compact = false }) {
-  const { values = [18, 22, 15, 25], average = 20, unit = '' } = data;
+  const {
+    values = [18, 22, 15, 25],
+    labels = null,
+    referenceAvg = null,
+    referenceLabel = 'Old Avg',
+    highlightIndex = -1,
+    highlightType = 'add', // 'add' | 'remove'
+    unit = '',
+  } = data;
 
   const width = compact ? 380 : 440;
-  const height = compact ? 150 : 170;
+  const height = compact ? 148 : 168;
 
-  const maxVal = Math.max(...values, average, 30) * 1.2;
-  const chartHeight = 90;
+  const maxVal = Math.max(...values, referenceAvg || 0, 20) * 1.2;
+  const chartHeight = 86;
   const baselineY = height - 28;
 
-  const getBarHeight = (val) => Math.max(8, Math.round((val / maxVal) * chartHeight));
-  const avgY = baselineY - getBarHeight(average);
+  const getBarHeight = (val) => Math.max(10, Math.round((val / maxVal) * chartHeight));
+  const avgY = referenceAvg !== null && referenceAvg !== undefined
+    ? baselineY - getBarHeight(referenceAvg)
+    : null;
 
   const numBars = values.length;
-  const barWidth = Math.min(48, Math.floor((width - 80) / numBars - 12));
-  const spacing = (width - 60) / numBars;
+  const barWidth = Math.min(44, Math.floor((width - 80) / Math.max(1, numBars) - 10));
+  const spacing = (width - 60) / Math.max(1, numBars);
 
   return (
     <div className="average-visual-container">
       <svg
         viewBox={`0 0 ${width} ${height}`}
         width="100%"
-        height={compact ? 140 : 160}
+        height={compact ? 136 : 156}
         role="img"
-        aria-label="Bar chart showing values and level average line"
+        aria-label="Bar chart showing data values"
         style={{ maxWidth: width, overflow: 'visible' }}
       >
         {/* Baseline */}
@@ -38,38 +49,47 @@ export default function AverageBarDiagram({ data = {}, compact = false }) {
           y1={baselineY}
           x2={width - 20}
           y2={baselineY}
-          stroke="rgba(255,255,255,0.25)"
+          stroke="rgba(255,255,255,0.28)"
           strokeWidth="2"
         />
 
-        {/* Dashed Average Line across chart */}
-        <line
-          x1={20}
-          y1={avgY}
-          x2={width - 20}
-          y2={avgY}
-          stroke="#ffd54f"
-          strokeWidth="2"
-          strokeDasharray="5,4"
-        />
-        <text
-          x={width - 24}
-          y={avgY - 6}
-          textAnchor="end"
-          fill="#ffd54f"
-          fontSize="10"
-          fontWeight="800"
-          fontFamily="var(--font-display)"
-        >
-          Avg: {average} {unit}
-        </text>
+        {/* Optional Reference Line (e.g., Old Average before change) */}
+        {avgY !== null && (
+          <>
+            <line
+              x1={20}
+              y1={avgY}
+              x2={width - 20}
+              y2={avgY}
+              stroke="#facc15"
+              strokeWidth="2"
+              strokeDasharray="5,4"
+            />
+            <text
+              x={width - 22}
+              y={avgY - 6}
+              textAnchor="end"
+              fill="#fde047"
+              fontSize="10"
+              fontWeight="800"
+              fontFamily="var(--font-display)"
+            >
+              {referenceLabel}: {referenceAvg} {unit}
+            </text>
+          </>
+        )}
 
         {/* Individual Value Bars */}
         {values.map((val, i) => {
-          const barX = 35 + spacing * i + (spacing - barWidth) / 2;
+          const barX = 30 + spacing * i + (spacing - barWidth) / 2;
           const barH = getBarHeight(val);
           const barY = baselineY - barH;
-          const isAboveAvg = val >= average;
+          const isHighlighted = i === highlightIndex;
+          const fill = isHighlighted
+            ? highlightType === 'remove'
+              ? '#f43f5e'
+              : '#4ade80'
+            : '#38bdf8';
 
           return (
             <g key={`bar-${i}`}>
@@ -79,10 +99,11 @@ export default function AverageBarDiagram({ data = {}, compact = false }) {
                 width={barWidth}
                 height={barH}
                 rx="5"
-                fill={isAboveAvg ? '#4caf50' : '#29b6f6'}
-                fillOpacity="0.8"
-                stroke={isAboveAvg ? '#4caf50' : '#29b6f6'}
-                strokeWidth="1.5"
+                fill={fill}
+                fillOpacity={isHighlighted && highlightType === 'remove' ? '0.32' : '0.82'}
+                stroke={fill}
+                strokeWidth="1.8"
+                strokeDasharray={isHighlighted && highlightType === 'remove' ? '4,3' : 'none'}
               />
               <text
                 x={barX + barWidth / 2}
@@ -97,12 +118,13 @@ export default function AverageBarDiagram({ data = {}, compact = false }) {
               </text>
               <text
                 x={barX + barWidth / 2}
-                y={baselineY + 16}
+                y={baselineY + 15}
                 textAnchor="middle"
-                fill="rgba(255,255,255,0.6)"
-                fontSize="10"
+                fill={isHighlighted ? fill : 'rgba(255,255,255,0.68)'}
+                fontSize="9.5"
+                fontWeight="700"
               >
-                #{i + 1}
+                {labels?.[i] || `#${i + 1}`}
               </text>
             </g>
           );

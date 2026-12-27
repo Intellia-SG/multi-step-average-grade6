@@ -1,257 +1,380 @@
 // src/features/reflect/ReflectPhase.jsx
-import React, { useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+// Exact ref_g8 ReflectPhase.jsx + CelebrationScreen adapted for Grade 6 AverageQuest + fixed ProgressRing + Alice narration
+import React, { useState, useMemo, useEffect } from 'react';
+import FloatingSymbols from '../../components/FloatingSymbols.jsx';
 import ProgressRing from '../../components/ProgressRing.jsx';
-import Button from '../../components/Button.jsx';
-import { sounds } from '../../utils/audio.js';
+import { WORLDS } from '../../config/worlds.config.js';
+import { sounds, playClickSound } from '../../utils/audio.js';
+import { reflectNarration, celebrationNarration } from '../../utils/narration.js';
 
 const TAKEAWAYS = [
-  { icon: '⚖️', text: 'Average = Total ÷ Number of Items (sharing out equally into equal stacks).' },
+  { icon: '⚖️', text: 'Average = Total ÷ Number of Items (sharing blocks equally into equal heights).' },
   { icon: '🔢', text: 'Total = Average × Number of Items (reversing the formula to find the whole).' },
-  { icon: '❓', text: 'Missing Value = Required Total minus the sum of all known values.' },
+  { icon: '❓', text: 'Missing Value = Required Total − Sum of Known Values.' },
   { icon: '⚠️', text: 'Never average the averages when group sizes differ — always sum totals first!' },
-  { icon: '🔍', text: 'Sanity Check: An average must always fall between the smallest and largest data values.' },
+  { icon: '🔍', text: 'Sanity Check: An average must always lie between the smallest and largest values.' },
 ];
 
-const CONFIDENCE_OPTIONS = [
-  { emoji: '🌟', text: 'Master Leveller! I know all multi-step average strategies and trap-avoidance!' },
-  { emoji: '👍', text: 'Confident! I can calculate totals, missing values, and combined averages!' },
-  { emoji: '📚', text: 'Still Practicing! I want a bit more practice on combining different group sizes.' },
-];
+export default function ReflectPhase({
+  xp = 0,
+  stars = 0,
+  bestStreak = 0,
+  worldResults = Array(10).fill(null),
+  playNarration,
+  stop,
+  onComplete,
+  onHome,
+  onRestart,
+}) {
+  const [recapIdx, setRecapIdx] = useState(0);
+  const [recapAnswers, setRecapAnswers] = useState({});
+  const [recapCompleted, setRecapCompleted] = useState(false);
+  const [reflectionText, setReflectionText] = useState('');
+  const [recapFeedback, setRecapFeedback] = useState(null);
 
-function StarRating({ stars }) {
-  return (
-    <div className="star-rating" style={{ fontSize: '1.4rem', margin: '6px 0' }}>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className={i < stars ? 'star-filled' : 'star-empty'}>⭐</span>
-      ))}
-    </div>
+  useEffect(() => {
+    playNarration?.(reflectNarration());
+    return () => stop?.();
+  }, [playNarration, stop]);
+
+  const questions = useMemo(
+    () => [
+      {
+        id: 'recap-1',
+        prompt:
+          'Class 6A (20 pupils) has an average score of 70. Class 6B (30 pupils) has an average score of 80. Why is the combined average NOT simply 75?',
+        options: [
+          { text: 'Because Class 6B has more pupils (30 vs 20) and pulls the combined average closer to 80', correct: true },
+          { text: 'Because averages can never be calculated for two groups', correct: false },
+          { text: 'Because 70 and 80 are both multiples of 10', correct: false },
+          { text: 'Because Class 6A scored higher than Class 6B', correct: false },
+        ],
+        explanation:
+          'Total 6A = 20 × 70 = 1,400 and Total 6B = 30 × 80 = 2,400. Grand Total = 3,800 ÷ 50 = 76 points!',
+      },
+      {
+        id: 'recap-2',
+        prompt:
+          "A squad of 4 players needs an average score of 25 points. What must their total score be before finding a missing player's score?",
+        options: [
+          { text: '100 points (25 × 4)', correct: true },
+          { text: '29 points (25 + 4)', correct: false },
+          { text: '21 points (25 − 4)', correct: false },
+          { text: '6.25 points (25 ÷ 4)', correct: false },
+        ],
+        explanation: 'Always reverse the formula first: Total = Average × Number of Items = 25 × 4 = 100 points.',
+      },
+      {
+        id: 'recap-3',
+        prompt:
+          'Dev calculates the average of four test scores: 65, 72, 80, and 85, and gets 88. Without calculating, how do you know 88 must be wrong?',
+        options: [
+          { text: 'An average can never be greater than the highest score (85)', correct: true },
+          { text: 'An average must always end in zero', correct: false },
+          { text: 'An average must be less than 50', correct: false },
+          { text: 'An average can only be an odd number', correct: false },
+        ],
+        explanation: 'An average always falls between the smallest value (65) and the largest value (85).',
+      },
+    ],
+    []
   );
-}
 
-function ReflectQuestion({ question, onAnswer, answered }) {
-  const [sel, setSel] = useState(null);
-  const pick = (opt) => {
-    if (answered) return;
-    setSel(opt);
-    sounds[opt === question.correctAnswer ? 'correct' : 'wrong']();
-    setTimeout(() => onAnswer(opt === question.correctAnswer), 280);
-  };
+  const currentQ = questions[recapIdx];
+  const minLength = 10;
+  const charCount = reflectionText.trim().length;
 
-  return (
-    <div>
-      <p className="question-text" style={{ fontSize: '1.15rem', marginBottom: 14 }}>
-        {question.questionText}
-      </p>
-      <div className="options-grid">
-        {question.options.map((opt) => {
-          let cls = 'option-btn';
-          if (answered || sel) {
-            if (opt === question.correctAnswer) cls += ' correct';
-            else if (opt === sel) cls += ' wrong';
-            else cls += ' disabled';
-          } else if (sel === opt) cls += ' selected';
-          return (
-            <button key={opt} className={cls} onClick={() => pick(opt)} style={{ textAlign: 'center' }}>
-              {opt}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-export default function ReflectPhase({ onHome, onRestart }) {
-  const [screen, setScreen] = useState('quiz'); // 'quiz' | 'confidence' | 'results'
-  const [qIndex, setQIndex] = useState(0);
-  const [answers, setAnswers] = useState([]);
-  const [confidence, setConfidence] = useState(null);
-
-  // Dedicated 3-question conceptual recap per PRD §8.5 & TRD §12
-  const questions = useMemo(() => [
-    {
-      questionText: 'Class 6A (20 pupils) has an average score of 70. Class 6B (30 pupils) has an average score of 80. Why is the combined average NOT simply 75?',
-      options: [
-        'Because Class B has 30 pupils and pulls the overall average closer to 80',
-        'Because averages can never be calculated for two groups',
-        'Because 70 and 80 are both even numbers',
-        'Because Class A scored higher than Class B',
-      ],
-      correctAnswer: 'Because Class B has 30 pupils and pulls the overall average closer to 80',
-    },
-    {
-      questionText: "A squad of 4 players needs an average score of 25 points. What must their total score be before finding a missing player's score?",
-      options: [
-        '100 points (25 × 4)',
-        '29 points (25 + 4)',
-        '21 points (25 - 4)',
-        '6.25 points (25 ÷ 4)',
-      ],
-      correctAnswer: '100 points (25 × 4)',
-    },
-    {
-      questionText: 'Dev calculates the average of four test scores: 65, 72, 80, and 85. He gets an answer of 88. How do you know without doing any calculation that this answer must be wrong?',
-      options: [
-        'An average can never be greater than the highest score (85)',
-        'An average must always end in zero',
-        'An average must be less than 50',
-        'An average can only be an odd number',
-      ],
-      correctAnswer: 'An average can never be greater than the highest score (85)',
-    },
-  ], []);
-
-  const total = questions.length;
-
-  const handleAnswer = (ok) => {
-    const updated = [...answers, ok];
-    setAnswers(updated);
-    if (updated.length < total) {
-      setQIndex((i) => i + 1);
+  const handleSelectOption = (opt) => {
+    if (recapFeedback) return;
+    playClickSound();
+    setRecapAnswers((prev) => ({ ...prev, [currentQ.id]: opt }));
+    if (opt.correct) {
+      sounds.correct();
+      setRecapFeedback({ status: 'correct', text: currentQ.explanation });
     } else {
-      setTimeout(() => setScreen('confidence'), 300);
+      sounds.wrong();
+      setRecapFeedback({ status: 'wrong', text: `Review the rule: ${currentQ.explanation}` });
     }
   };
 
-  const handleConfidence = (opt) => {
-    setConfidence(opt);
-    sounds.click();
-    setTimeout(() => setScreen('results'), 220);
+  const handleNextRecap = () => {
+    playClickSound();
+    setRecapFeedback(null);
+    if (recapIdx < questions.length - 1) {
+      setRecapIdx((i) => i + 1);
+    } else {
+      setRecapCompleted(true);
+    }
   };
 
-  const correctCount = answers.filter(Boolean).length;
-  const starsEarned = correctCount === 3 ? 3 : correctCount === 2 ? 2 : correctCount === 1 ? 1 : 0;
-  const pct = Math.round((correctCount / total) * 100);
+  const correctCount = Object.values(recapAnswers).filter((o) => o?.correct).length;
+  const pct = Math.round((correctCount / questions.length) * 100);
 
   return (
-    <div className="reflect-screen game-scale">
-      <AnimatePresence mode="wait">
-        {/* ── Screen 1: Recap Quiz ── */}
-        {screen === 'quiz' && (
-          <motion.div
-            key="quiz"
-            className="reflect-card glass-card"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ duration: 0.25 }}
+    <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-3 sm:p-5 relative overflow-hidden select-none z-10 w-full h-full">
+      <FloatingSymbols />
+
+      <div className="w-full max-w-4xl max-h-[calc(100dvh-var(--header-h,56px)-16px)] reflect-card bg-[#160b38]/95 border-2 border-purple-400/40 rounded-3xl p-4 sm:p-6 shadow-2xl backdrop-blur-md flex flex-col items-center fade-in-up z-20 my-auto overflow-y-auto">
+        <div className="phase-band phase-band--reflect shrink-0" />
+
+        <div className="flex items-center gap-2 mb-3 shrink-0">
+          <span className="text-2xl sm:text-3xl">🏆</span>
+          <h2 className="font-display font-black text-xl sm:text-2xl md:text-3xl text-white">
+            Data Squad Debrief & Scorecard
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              playClickSound();
+              playNarration?.(reflectNarration());
+            }}
+            className="bg-purple-900/70 hover:bg-purple-800 border border-purple-400/40 text-amber-300 text-xs font-extrabold px-2.5 py-0.5 rounded-full cursor-pointer transition"
           >
-            <div className="reflect-header">
-              <span className="reflect-badge">📓 Conceptual Recap</span>
-              <span className="reflect-progress">
-                {qIndex + 1} / {total}
+            🔊 Listen
+          </button>
+        </div>
+
+        {/* PART 1: 3-QUESTION DEBRIEF QUIZ */}
+        {!recapCompleted && currentQ && (
+          <div className="w-full bg-[#1e1044]/95 border-2 border-purple-400/40 rounded-2xl p-4 sm:p-5 flex flex-col items-center gap-3.5 shrink-0">
+            <div className="w-full flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wider">
+                📝 Conceptual Debrief Quiz (Question {recapIdx + 1} of {questions.length})
+              </span>
+              <span className="text-xs text-slate-300 font-bold">
+                Grade 6 Multi-Step Averages
               </span>
             </div>
 
-            <ReflectQuestion
-              key={qIndex}
-              question={questions[qIndex]}
-              onAnswer={handleAnswer}
-              answered={answers.length > qIndex}
-            />
-          </motion.div>
-        )}
+            <p className="font-display font-black text-base sm:text-lg text-white text-center leading-snug">
+              {currentQ.prompt}
+            </p>
 
-        {/* ── Screen 2: Confidence Check ── */}
-        {screen === 'confidence' && (
-          <motion.div
-            key="confidence"
-            className="reflect-card glass-card"
-            initial={{ opacity: 0, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.94 }}
-            transition={{ duration: 0.25 }}
-          >
-            <div className="reflect-header">
-              <span className="reflect-badge">🌟 Self-Reflection</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
+              {currentQ.options.map((opt, oi) => {
+                const isSelected = recapAnswers[currentQ.id]?.text === opt.text;
+                const showRes = recapFeedback !== null;
+                let cls = 'border-white/15 bg-white/5 text-slate-200 hover:border-cyan-400';
+                if (showRes) {
+                  if (opt.correct) cls = 'border-emerald-400 bg-emerald-950/80 text-white';
+                  else if (isSelected) cls = 'border-rose-400 bg-rose-950/80 text-white';
+                }
+
+                return (
+                  <button
+                    key={oi}
+                    onClick={() => handleSelectOption(opt)}
+                    disabled={showRes}
+                    className={`p-3 rounded-xl border-2 font-display text-xs sm:text-sm text-left transition cursor-pointer flex items-center justify-between disabled:cursor-default ${cls}`}
+                  >
+                    <span className="flex-1 font-bold">{opt.text}</span>
+                    <span className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-xs font-mono ml-2 shrink-0">
+                      {String.fromCharCode(65 + oi)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', margin: '8px 0 16px', textAlign: 'center' }}>
-              How confident do you feel solving multi-step average problems?
-            </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {CONFIDENCE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.text}
-                  className="option-btn"
-                  onClick={() => handleConfidence(opt)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '12px 16px',
-                    textAlign: 'left',
-                  }}
+
+            {recapFeedback && (
+              <div className="w-full flex flex-col sm:flex-row items-center justify-between mt-1 gap-2">
+                <span
+                  className={`text-xs sm:text-sm font-extrabold text-left ${
+                    recapFeedback.status === 'correct' ? 'text-emerald-300' : 'text-rose-300'
+                  }`}
                 >
-                  <span style={{ fontSize: '1.6rem', flexShrink: 0 }}>{opt.emoji}</span>
-                  <span style={{ fontSize: '0.96rem' }}>{opt.text}</span>
+                  {recapFeedback.text}
+                </span>
+                <button
+                  onClick={handleNextRecap}
+                  className="btn-gold text-xs sm:text-sm font-black py-2 px-6 rounded-full shrink-0 cursor-pointer shadow-lg hover:scale-105 transition"
+                >
+                  {recapIdx < questions.length - 1 ? 'Next Question →' : 'View Final Scorecard ✓'}
                 </button>
-              ))}
-            </div>
-          </motion.div>
+              </div>
+            )}
+          </div>
         )}
 
-        {/* ── Screen 3: Results & Key Takeaways ── */}
-        {screen === 'results' && (
-          <motion.div
-            key="results"
-            className="reflect-card glass-card"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            style={{ maxWidth: 540 }}
-          >
-            <div style={{ textAlign: 'center', marginBottom: 12 }}>
-              <div style={{ fontSize: '2.8rem', marginBottom: 4 }}>🏆</div>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', color: 'var(--gold)', margin: '0 0 4px' }}>
-                AverageQuest Complete!
-              </h2>
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', margin: 0 }}>
-                Games Day Data Squad Mastery Achieved
-              </p>
-            </div>
+        {/* PART 2: SCORECARD & REFLECTION */}
+        {recapCompleted && (
+          <div className="w-full flex flex-col items-center gap-3 fade-in-up">
+            {/* Top Scorecard Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full">
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-2.5 flex flex-col items-center justify-center text-center shadow-lg">
+                <ProgressRing value={pct} size={74} strokeWidth={7} label="Quiz" />
+              </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 24, margin: '14px 0' }}>
-              <ProgressRing percent={pct} size={84} strokeWidth={8} />
-              <div>
-                <StarRating stars={starsEarned} />
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, fontFamily: 'var(--font-display)' }}>
-                  {correctCount} / {total} Correct ({pct}%)
-                </div>
-                {confidence && (
-                  <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', marginTop: 2 }}>
-                    {confidence.emoji} {confidence.text.split('!')[0]}!
-                  </div>
-                )}
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-2.5 flex flex-col items-center justify-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">✨</span>
+                <span className="font-display font-black text-2xl text-amber-400">{xp}</span>
+                <span className="text-xs font-black text-slate-200">Total XP</span>
+              </div>
+
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-2.5 flex flex-col items-center justify-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">⭐</span>
+                <span className="font-display font-black text-2xl text-amber-400">{stars} / 30</span>
+                <span className="text-xs font-black text-slate-200">Stars</span>
+              </div>
+
+              <div className="bg-[#1a0e42]/95 border-2 border-purple-400/35 rounded-2xl p-2.5 flex flex-col items-center justify-center text-center shadow-lg">
+                <span className="text-xl mb-0.5">🔥</span>
+                <span className="font-display font-black text-2xl text-amber-400">{bestStreak}</span>
+                <span className="text-xs font-black text-slate-200">Best Streak</span>
               </div>
             </div>
 
-            {/* Core Takeaways */}
-            <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: 'var(--radius-md)', padding: '10px 14px', margin: '12px 0' }}>
-              <strong style={{ fontSize: '0.88rem', color: 'var(--gold)', display: 'block', marginBottom: 6 }}>
+            {/* 10 World Results Strip */}
+            <div className="w-full flex flex-col items-center">
+              <span className="text-[11px] font-black text-amber-400 tracking-wider uppercase mb-1">
+                10 WORLD RESULTS
+              </span>
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 w-full">
+                {WORLDS.map((w, idx) => {
+                  const res = worldResults[idx];
+                  return (
+                    <div
+                      key={w.id}
+                      className="bg-[#1a0e42]/80 border border-purple-400/30 rounded-xl p-1 flex flex-col items-center justify-center text-center min-h-[42px]"
+                    >
+                      <span className="text-[10px] font-black text-slate-300">W{idx + 1}</span>
+                      <span className="text-xs font-black text-amber-400">
+                        {res != null && res > 0 ? `${res}★` : '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Key Takeaways */}
+            <div className="w-full bg-white/5 border border-white/10 rounded-2xl p-3 text-left">
+              <span className="text-xs font-black text-amber-300 block mb-1.5">
                 🔑 Key Data Squad Rules to Remember:
-              </strong>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] sm:text-xs text-slate-200">
                 {TAKEAWAYS.map((t, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: '0.83rem', lineHeight: 1.4 }}>
-                    <span style={{ flexShrink: 0 }}>{t.icon}</span>
+                  <div key={idx} className="flex items-start gap-1.5">
+                    <span className="shrink-0">{t.icon}</span>
                     <span>{t.text}</span>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 14 }}>
-              <Button variant="outline" size="md" onClick={onRestart}>
-                🔄 Play Again
-              </Button>
-              <Button variant="primary" size="md" onClick={onHome}>
-                🏠 Home Screen
-              </Button>
+            {/* Reflection Prompt to Tally */}
+            <div className="w-full flex items-start gap-3">
+              <div className="w-11 h-11 rounded-full bg-[#1e0e4a] border-2 border-amber-400 flex items-center justify-center text-2xl shadow-lg shrink-0 mt-1">
+                🦉
+              </div>
+
+              <div className="flex-1 flex flex-col text-left">
+                <h3 className="font-display font-black text-xs sm:text-sm text-white mb-1">
+                  Tell Tally: Why can't we just average Class 6A's 70 and Class 6B's 80 when they have different pupil counts?
+                </h3>
+
+                <div className="w-full bg-[#0e0626] border-2 border-purple-400/40 rounded-2xl p-2.5 flex flex-col shadow-inner">
+                  <textarea
+                    rows="2"
+                    value={reflectionText}
+                    onChange={(e) => setReflectionText(e.target.value)}
+                    placeholder="Dear Tally, because Class 6B has more pupils, we must find both totals first..."
+                    className="w-full bg-transparent text-xs sm:text-sm font-bold text-white placeholder-slate-400 outline-none resize-none font-sans"
+                  />
+                  <div className="text-[11px] font-black text-slate-300 text-right">
+                    {charCount} / {minLength} min characters
+                  </div>
+                </div>
+              </div>
             </div>
-          </motion.div>
+
+            {/* Actions */}
+            <div className="flex items-center gap-3 flex-wrap justify-center">
+              <button
+                onClick={() => {
+                  playClickSound();
+                  onRestart?.();
+                }}
+                className="btn-secondary text-xs sm:text-sm py-2 px-5 rounded-full cursor-pointer"
+              >
+                🔄 Play Again
+              </button>
+              <button
+                disabled={charCount < minLength}
+                onClick={() => {
+                  playClickSound();
+                  playNarration?.(celebrationNarration());
+                  if (onComplete) onComplete();
+                  else onHome?.();
+                }}
+                className="btn-gold font-display font-black text-sm sm:text-base px-8 py-2.5 rounded-full shadow-[0_0_25px_rgba(250,204,21,0.65)] hover:scale-105 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Complete AverageQuest! 🎖️
+              </button>
+            </div>
+          </div>
         )}
-      </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+export function CelebrationScreen({ xp = 0, stars = 0, bestStreak = 0, onRestart, onHome }) {
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center p-4 relative overflow-hidden select-none z-20">
+      <FloatingSymbols />
+
+      <div className="w-full max-w-md glass-card flex flex-col items-center text-center fade-in-up z-30 my-auto py-6 px-6 border-2 border-amber-400/50 rounded-3xl bg-[#160a36]/95 shadow-2xl">
+        <span className="text-6xl mb-2 animate-bounce">🏆🦉</span>
+
+        <div className="bg-[#1c0d38] border border-amber-400/40 text-amber-300 text-xs font-bold px-4 py-1 rounded-full mb-2">
+          Grade 6 Math: Multi-Step Averages Mastered!
+        </div>
+
+        <h1 className="font-display font-black text-2xl sm:text-3xl text-white mb-2">
+          AverageQuest Champion!
+        </h1>
+
+        <p className="text-slate-300 text-xs sm:text-sm mb-4 leading-relaxed font-extrabold">
+          Congratulations! You mastered fair sharing, reversing totals, finding missing values, and combining different-sized groups!
+        </p>
+
+        <div className="grid grid-cols-3 gap-2.5 w-full mb-5">
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2 text-center">
+            <span className="text-[10px] text-slate-400 font-bold block">TOTAL XP</span>
+            <span className="font-display font-black text-xl text-amber-300">{xp}</span>
+          </div>
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2 text-center">
+            <span className="text-[10px] text-slate-400 font-bold block">STARS</span>
+            <span className="font-display font-black text-xl text-amber-300">{stars} / 30</span>
+          </div>
+          <div className="bg-[#1e1342] border border-purple-400/30 rounded-2xl p-2 text-center">
+            <span className="text-[10px] text-slate-400 font-bold block">STREAK</span>
+            <span className="font-display font-black text-xl text-amber-300">{bestStreak}</span>
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            onClick={() => {
+              playClickSound();
+              onHome?.();
+            }}
+            className="btn-secondary font-display font-black text-sm py-2.5 px-5 rounded-full cursor-pointer"
+          >
+            🏠 Home
+          </button>
+          <button
+            onClick={() => {
+              playClickSound();
+              onRestart?.();
+            }}
+            className="btn-gold font-display font-black text-sm py-2.5 px-6 rounded-full shadow-xl hover:scale-105 transition cursor-pointer"
+          >
+            Play Again 🚀
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

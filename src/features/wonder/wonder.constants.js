@@ -1,5 +1,5 @@
 // src/features/wonder/wonder.constants.js
-// 5 Rotating hook questions for AverageQuest (Grade 6 Multi-Step Average Problems)
+// 5 Rotating hook questions for AverageQuest (1:1 synced with pre-generated Alice audio)
 
 export const WONDER_QUESTIONS = [
   {
@@ -32,5 +32,5 @@ export const WONDER_QUESTIONS = [
 export const WONDER_REACTIONS = [
   { id: 'wonder', icon: '🤔', label: 'I Wonder!' },
   { id: 'know',   icon: '💡', label: 'I Think I Know!' },
-  { id: 'wow',    icon: '😲', label: 'Wow!' },
+  { id: 'balance', icon: '⚖️', label: 'Let’s Level It!' },
 ];

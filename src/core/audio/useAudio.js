@@ -1,6 +1,6 @@
 // src/core/audio/useAudio.js
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { narrate, stopAudio, setMuted, isMuted } from '../../utils/audio.js';
+import { narrate, stopNarration, setMuted, isMuted } from '../../utils/audio.js';
 
 /**
  * Hook exposing playNarration / stop and global audio-enabled state.
@@ -19,19 +19,21 @@ export function useAudio() {
 
     return narrate(segments, {
       ...opts,
+      restart: true,
       shouldContinue: () => activeRef.current === token,
     });
   }, []);
 
   const stop = useCallback(() => {
     activeRef.current = null;
-    stopAudio();
+    stopNarration();
   }, []);
 
   const toggleAudio = useCallback(() => {
     setAudioEnabledState((prev) => {
       const next = !prev;
-      if (!next) stopAudio();
+      setMuted(!next);
+      if (!next) stopNarration();
       return next;
     });
   }, []);

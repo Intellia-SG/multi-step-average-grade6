@@ -4,30 +4,44 @@ import React from 'react';
 /**
  * Singapore Math Number/Value Bond Diagram.
  * Renders a Whole (Total) circle at the top and branching part circles below.
- * Missing parts are highlighted with gold ring and '?'.
+ * Dynamically groups repeated parts if count > 5 so circles never overlap.
  */
 export default function ValueBondDiagram({ data = {}, compact = false }) {
-  const { total, parts = [], missing } = data;
+  const { total = '?', parts = [], missing = null, totalLabel = 'TOTAL' } = data;
   const width = compact ? 380 : 440;
-  const height = compact ? 150 : 170;
+  const height = compact ? 148 : 168;
 
-  const allParts = [...parts];
+  // Avoid overcrowding if there are more than 5 identical parts
+  let displayParts = [...parts];
+  if (displayParts.length > 5 && displayParts.every((p) => p === displayParts[0])) {
+    displayParts = [
+      displayParts[0],
+      displayParts[0],
+      `… (×${displayParts.length})`,
+      displayParts[0],
+    ];
+  } else if (displayParts.length > 5) {
+    displayParts = [...displayParts.slice(0, 4), `+${displayParts.length - 4} more`];
+  }
+
+  const allParts = [...displayParts];
   if (missing !== undefined && missing !== null) {
     allParts.push(missing);
   }
 
   const numParts = Math.max(2, allParts.length);
   const topX = width / 2;
-  const topY = 36;
-  const bottomY = height - 36;
+  const topY = 34;
+  const bottomY = height - 34;
   const partSpacing = width / (numParts + 1);
+  const partRadius = numParts <= 4 ? 23 : numParts === 5 ? 20 : 18;
 
   return (
     <div className="average-visual-container">
       <svg
         viewBox={`0 0 ${width} ${height}`}
         width="100%"
-        height={compact ? 140 : 160}
+        height={compact ? 136 : 156}
         role="img"
         aria-label="Value bond diagram showing total and parts"
         style={{ maxWidth: width, overflow: 'visible' }}
@@ -39,8 +53,9 @@ export default function ValueBondDiagram({ data = {}, compact = false }) {
         </defs>
 
         {/* Branching lines from top circle to each part circle */}
-        {allParts.map((_, i) => {
+        {allParts.map((partVal, i) => {
           const partX = partSpacing * (i + 1);
+          const isMissing = missing !== null && i === allParts.length - 1;
           return (
             <line
               key={`line-${i}`}
@@ -48,9 +63,9 @@ export default function ValueBondDiagram({ data = {}, compact = false }) {
               y1={topY}
               x2={partX}
               y2={bottomY}
-              stroke="rgba(255, 255, 255, 0.35)"
+              stroke={isMissing ? 'rgba(250, 204, 21, 0.7)' : 'rgba(255, 255, 255, 0.35)'}
               strokeWidth="2.5"
-              strokeDasharray={allParts[i] === missing ? '4,4' : 'none'}
+              strokeDasharray={isMissing ? '5,4' : 'none'}
             />
           );
         })}
@@ -59,54 +74,57 @@ export default function ValueBondDiagram({ data = {}, compact = false }) {
         <g transform={`translate(${topX}, ${topY})`}>
           <circle
             r="30"
-            fill="rgba(30, 30, 100, 0.85)"
-            stroke="#ffd54f"
+            fill="rgba(30, 30, 100, 0.9)"
+            stroke="#facc15"
             strokeWidth="3"
             filter="url(#goldGlow)"
           />
           <text
-            y="-4"
+            y="-5"
             textAnchor="middle"
-            fill="rgba(255,255,255,0.7)"
-            fontSize="10"
-            fontWeight="700"
+            fill="rgba(255,255,255,0.75)"
+            fontSize="9.5"
+            fontWeight="800"
             fontFamily="var(--font-display)"
           >
-            TOTAL
+            {totalLabel}
           </text>
           <text
             y="12"
             textAnchor="middle"
-            fill="#ffffff"
-            fontSize="13"
-            fontWeight="800"
+            fill={total === '?' ? '#facc15' : '#ffffff'}
+            fontSize={String(total).length > 5 ? '11' : '13'}
+            fontWeight="900"
             fontFamily="var(--font-display)"
           >
-            {total || '?'}
+            {total}
           </text>
         </g>
 
         {/* Bottom Part Circles */}
         {allParts.map((p, i) => {
           const partX = partSpacing * (i + 1);
-          const isMissing = p === missing;
+          const isMissing = missing !== null && i === allParts.length - 1;
+          const labelStr = String(p);
+          const fontSize = labelStr.length > 6 ? '9.5' : labelStr.length > 4 ? '10.5' : '12';
           return (
             <g key={`part-${i}`} transform={`translate(${partX}, ${bottomY})`}>
               <circle
-                r="24"
-                fill={isMissing ? 'rgba(255, 193, 7, 0.2)' : 'rgba(20, 20, 60, 0.85)'}
-                stroke={isMissing ? '#ffc107' : '#29b6f6'}
+                r={partRadius}
+                fill={isMissing ? 'rgba(250, 204, 21, 0.22)' : 'rgba(20, 20, 60, 0.9)'}
+                stroke={isMissing ? '#facc15' : '#38bdf8'}
                 strokeWidth={isMissing ? '2.5' : '2'}
+                strokeDasharray={isMissing ? '4,3' : 'none'}
               />
               <text
-                y="5"
+                y="4"
                 textAnchor="middle"
-                fill={isMissing ? '#ffd54f' : '#ffffff'}
-                fontSize="12"
+                fill={isMissing ? '#fde047' : '#ffffff'}
+                fontSize={fontSize}
                 fontWeight="800"
                 fontFamily="var(--font-display)"
               >
-                {p}
+                {labelStr}
               </text>
             </g>
           );

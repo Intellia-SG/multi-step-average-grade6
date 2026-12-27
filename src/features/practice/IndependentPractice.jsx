@@ -1,14 +1,13 @@
 // src/features/practice/IndependentPractice.jsx
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import QuestionCard from './QuestionCard.jsx';
 import FeedbackOverlay from '../../components/FeedbackOverlay.jsx';
-import Button from '../../components/Button.jsx';
 import { XPPopup } from '../../components/CoinCounter.jsx';
 import { XP_REWARDS } from '../../config/worlds.config.js';
 import { sounds } from '../../utils/audio.js';
+import { CORRECT_NARRATIONS, WRONG_NARRATIONS } from '../../utils/narration.js';
 
-export default function IndependentPractice({ questions, worldAccent, onComplete }) {
+export default function IndependentPractice({ questions, worldAccent, onComplete, onAnswerRecord, playNarration }) {
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -23,7 +22,7 @@ export default function IndependentPractice({ questions, worldAccent, onComplete
   const isLast = index >= questions.length - 1;
 
   const handleConfirm = () => {
-    if (!selected || confirmed) return;
+    if (!selected || confirmed || !question) return;
     const isCorrect = selected === question.correctAnswer;
     setConfirmed(true);
     setShowFeedback(true);
@@ -35,18 +34,22 @@ export default function IndependentPractice({ questions, worldAccent, onComplete
       const gained = newStreak >= 5 ? XP_REWARDS.STREAK_BONUS : XP_REWARDS.CORRECT;
       setXp((x) => x + gained);
       setCorrect((c) => c + 1);
-      setPopups((p) => [...p, { id: Date.now(), amount: gained }]);
-      setTimeout(() => setPopups((p) => p.slice(1)), 1400);
+      onAnswerRecord?.({ isCorrect: true, xpDelta: gained });
+      playNarration?.([CORRECT_NARRATIONS[index % CORRECT_NARRATIONS.length]]);
+      setPopups((p) => [...p, { id: Date.now(), amount: gained, x: '50%', y: '40%' }]);
+      setTimeout(() => setPopups((p) => p.slice(1)), 1200);
     } else {
       sounds.wrong();
       setStreak(0);
       setLives((l) => Math.max(0, l - 1));
+      onAnswerRecord?.({ isCorrect: false, xpDelta: 0 });
+      playNarration?.([WRONG_NARRATIONS[index % WRONG_NARRATIONS.length]]);
     }
   };
 
   const handleDismiss = () => {
     setShowFeedback(false);
-    if (isLast || lives === 0) {
+    if (isLast || lives <= 0) {
       onComplete?.({ xp, correct, total: questions.length, streak });
     } else {
       setIndex((i) => i + 1);
@@ -58,52 +61,47 @@ export default function IndependentPractice({ questions, worldAccent, onComplete
   if (!question) return null;
 
   return (
-    <div style={{ position: 'relative', width: '100%' }}>
-      <div className="hud" style={{ marginBottom: 16 }}>
-        <div className="hud-item hearts">
-          {'❤️'.repeat(lives)}{'🖤'.repeat(3 - lives)}
-        </div>
-        <div className="hud-item">⭐ {xp} XP</div>
-        {streak >= 2 && <div className="hud-item">🔥 {streak} Streak</div>}
-        <div className="hud-item">📝 {index + 1} / {questions.length}</div>
+    <div className="w-full max-w-3xl flex flex-col items-center gap-2.5 flex-1 min-h-0 overflow-y-auto pr-1">
+      {/* HUD */}
+      <div className="flex items-center justify-center gap-2 flex-wrap shrink-0 text-xs sm:text-sm font-black">
+        <span className="bg-rose-950/60 border border-rose-400/40 px-3 py-1 rounded-full">
+          {'❤️'.repeat(lives)}{'🖤'.repeat(Math.max(0, 3 - lives))}
+        </span>
+        <span className="bg-amber-400/15 border border-amber-400/40 text-amber-300 px-3 py-1 rounded-full">⭐ {xp} XP</span>
+        {streak >= 2 && (
+          <span className="bg-orange-500/20 border border-orange-400/40 text-orange-300 px-3 py-1 rounded-full">🔥 {streak} Streak</span>
+        )}
+        <span className="bg-white/10 border border-white/15 px-3 py-1 rounded-full">📝 {index + 1} / {questions.length}</span>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={index}
-          initial={{ opacity: 0, x: 30 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -30 }}
-          transition={{ duration: 0.25 }}
-        >
-          <QuestionCard
-            question={question}
-            selected={selected}
-            confirmed={confirmed}
-            onSelect={setSelected}
-            showHint={false}
-            worldAccent={worldAccent}
-          />
-        </motion.div>
-      </AnimatePresence>
+      <QuestionCard
+        question={question}
+        selected={selected}
+        confirmed={confirmed}
+        onSelect={setSelected}
+        showHint={false}
+        worldAccent={worldAccent}
+      />
 
       {!confirmed && (
-        <div style={{ textAlign: 'center', marginTop: 16 }}>
-          <Button variant="primary" onClick={handleConfirm} disabled={!selected}>
-            Check Answer ✓
-          </Button>
-        </div>
+        <button
+          onClick={handleConfirm}
+          disabled={!selected}
+          className="btn-gold font-display font-black text-sm sm:text-base px-8 py-2.5 rounded-full shadow-lg hover:scale-105 transition cursor-pointer shrink-0 mt-1"
+        >
+          Check Answer ✓
+        </button>
       )}
 
       <FeedbackOverlay
         visible={showFeedback}
         correct={selected === question?.correctAnswer}
-        message={selected === question?.correctAnswer ? "Brilliant! Keep going! 🎉" : "Almost! Check your formula and division carefully."}
-        explanation={confirmed ? question?.explanation : null}
+        message={selected === question?.correctAnswer ? 'Brilliant! Keep going! 🎉' : 'Almost! Check your formula carefully.'}
+        explanation={question?.explanation}
+        xpGained={selected === question?.correctAnswer ? (streak >= 5 ? XP_REWARDS.STREAK_BONUS : XP_REWARDS.CORRECT) : 0}
         onDismiss={handleDismiss}
-        autoAdvanceMs={selected === question?.correctAnswer ? 1800 : undefined}
+        nextLabel={isLast || lives <= 0 ? 'View Results ✓' : 'Next Question →'}
       />
-
       <XPPopup popups={popups} />
     </div>
   );
